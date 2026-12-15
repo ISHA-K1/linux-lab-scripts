@@ -6,7 +6,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - jenkins_home:/var/jenkins_home
+      - /home/viacheslav/jenkins-data:/var/jenkins_home
     networks:
       - jenkins-network
 
@@ -53,8 +53,6 @@ services:
       JENKINS_AGENT_WORKDIR: /home/jenkins/agent
     networks:
       - jenkins-network
-volumes:
-  jenkins_home:
 
 networks:
   jenkins-network:
