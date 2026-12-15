@@ -3,6 +3,8 @@ name: Build Packages
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -104,3 +106,38 @@ jobs:
         with:
           name: deb-package-${{ matrix.ubuntu }}
           path: "*.deb"
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build-rpm, build-deb]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Prepare release files
+        run: |
+          mkdir -p release
+          for dir in artifacts/*; do
+            platform=$(basename "$dir")
+            for file in "$dir"/*; do
+              cp "$file" "release/${platform}-$(basename "$file")"
+            done
+          done
+          ls -lh release/
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            release/* \
+            --title "Release ${{ github.ref_name }}" \
+            --generate-notes
