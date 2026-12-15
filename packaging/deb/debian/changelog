@@ -1,0 +1,6 @@
+count-files (1.0) unstable; urgency=medium
+
+  * Initial release.
+  * Added Bash script for file system analysis.
+
+ -- Viacheslav Baliura <baluraslavik@gmail.com>  Tue, 15 Dec 2026 11:52:00 +0200

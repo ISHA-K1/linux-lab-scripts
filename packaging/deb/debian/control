@@ -1,0 +1,15 @@
+Source: count-files
+Section: utils
+Priority: optional
+Maintainer: Viacheslav Baliura <baluraslavik@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.5.1
+Homepage: https://github.com/ISHA-K1/linux-lab-scripts
+
+Package: count-files
+Architecture: all
+Depends: ${misc:Depends}, bash, coreutils, findutils, mawk | awk
+Description: Bash script for counting files in Linux
+ A Bash script for counting regular files, directories
+ and symbolic links, searching files by extension,
+ recursive file counting and calculating total file size.
