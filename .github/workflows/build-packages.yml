@@ -80,7 +80,7 @@ jobs:
       - name: Cache DEB dependencies
         uses: actions/cache@v4
         with:
-          path: ~/apt-cache
+          path: ~/apt-cache/*.deb
           key: deb-${{ matrix.ubuntu }}-${{ hashFiles('packaging/deb/debian/control', '.github/workflows/build-packages.yml') }}
 
       - name: Install DEB tools
@@ -88,6 +88,8 @@ jobs:
           mkdir -p ~/apt-cache/partial
           sudo apt-get update
           sudo apt-get -o Dir::Cache::archives="$HOME/apt-cache" install -y build-essential debhelper devscripts
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-cache"
+          ls -lh ~/apt-cache/
 
       - name: Build DEB package
         run: |
