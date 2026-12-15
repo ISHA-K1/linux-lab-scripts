@@ -1,72 +1,141 @@
 pipeline {
-    agent {
-        label 'linux'
+    agent none
+
+    options {
+        skipDefaultCheckout()
     }
 
     stages {
-        stage('Checkout') {
-            steps {
-                checkout scm
+        stage('Checkout and Tests') {
+            agent {
+                label 'linux'
+            }
+
+            stages {
+                stage('Checkout') {
+                    steps {
+                        deleteDir()
+                        checkout scm
+                    }
+                }
+
+                stage('Check Bash Syntax') {
+                    steps {
+                        sh 'bash -n count_files.sh'
+                    }
+                }
+
+                stage('Run Tests') {
+                    steps {
+                        sh 'bash tests/test_count_files.sh'
+
+                        stash name: 'sources',
+                              includes: 'count_files.sh, packaging/**'
+                    }
+                }
+            }
+
+            post {
+                cleanup {
+                    deleteDir()
+                }
             }
         }
 
-        stage('Check Bash Syntax') {
-            steps {
-                sh 'bash -n count_files.sh'
-            }
-        }
+        stage('Build Packages') {
+            parallel {
+                stage('Build RPM') {
+                    agent {
+                        label 'rpm'
+                    }
 
-        stage('Run Tests') {
-            steps {
-                sh 'bash tests/test_count_files.sh'
-            }
-        }
+                    steps {
+                        deleteDir()
+                        unstash 'sources'
 
-        stage('Build RPM') {
-            steps {
-                sh '''
-                    mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-                    mkdir -p rpmbuild/SOURCES/count-files-1.0
+                        sh '''
+                            mkdir -p rpmbuild/BUILD
+                            mkdir -p rpmbuild/RPMS
+                            mkdir -p rpmbuild/SOURCES/count-files-1.0
+                            mkdir -p rpmbuild/SPECS
+                            mkdir -p rpmbuild/SRPMS
 
-                    cp count_files.sh rpmbuild/SOURCES/count-files-1.0/
+                            cp count_files.sh rpmbuild/SOURCES/count-files-1.0/
 
-                    tar -czf rpmbuild/SOURCES/count-files-1.0.tar.gz \
-                        -C rpmbuild/SOURCES count-files-1.0
+                            tar -czf rpmbuild/SOURCES/count-files-1.0.tar.gz \
+                                -C rpmbuild/SOURCES count-files-1.0
 
-                    cp packaging/rpm/count-files.spec rpmbuild/SPECS/
+                            cp packaging/rpm/count-files.spec rpmbuild/SPECS/
 
-                    rpmbuild -ba \
-                        --define "_topdir $WORKSPACE/rpmbuild" \
-                        rpmbuild/SPECS/count-files.spec
-                '''.replace('mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}',
-                    'mkdir -p rpmbuild/BUILD rpmbuild/RPMS rpmbuild/SOURCES rpmbuild/SPECS rpmbuild/SRPMS')
-            }
-        }
+                            rpmbuild -ba \
+                                --define "_topdir $WORKSPACE/rpmbuild" \
+                                rpmbuild/SPECS/count-files.spec
+                        '''
 
-        stage('Build DEB') {
-            steps {
-                sh '''
-                    mkdir -p count-files-1.0
+                        stash name: 'rpm-package',
+                              includes: 'rpmbuild/RPMS/noarch/*.rpm'
+                    }
 
-                    cp count_files.sh count-files-1.0/
-                    cp -r packaging/deb/debian count-files-1.0/
+                    post {
+                        cleanup {
+                            deleteDir()
+                        }
+                    }
+                }
 
-                    cd count-files-1.0
-                    dpkg-buildpackage -us -uc
-                '''
+                stage('Build DEB') {
+                    agent {
+                        label 'deb'
+                    }
+
+                    steps {
+                        deleteDir()
+                        unstash 'sources'
+
+                        sh '''
+                            mkdir -p count-files-1.0
+
+                            cp count_files.sh count-files-1.0/
+                            cp -r packaging/deb/debian count-files-1.0/
+
+                            cd count-files-1.0
+                            dpkg-buildpackage -us -uc
+                        '''
+
+                        stash name: 'deb-package',
+                              includes: '*.deb'
+                    }
+
+                    post {
+                        cleanup {
+                            deleteDir()
+                        }
+                    }
+                }
             }
         }
 
         stage('Archive Packages') {
+            agent {
+                label 'linux'
+            }
+
             steps {
+                deleteDir()
+
+                unstash 'rpm-package'
+                unstash 'deb-package'
+
                 archiveArtifacts artifacts: 'rpmbuild/RPMS/noarch/*.rpm, *.deb',
                                  fingerprint: true
             }
-        }
-    }
 
-    options {
-        skipDefaultCheckout()
+            post {
+                cleanup {
+                    deleteDir()
+                }
+            }
+        }
     }
 
     post {
@@ -76,10 +145,6 @@ pipeline {
 
         failure {
             echo 'Pipeline failed!'
-        }
-
-        cleanup {
-            deleteDir()
         }
     }
 }

@@ -24,7 +24,35 @@ services:
       JENKINS_AGENT_WORKDIR: /home/jenkins/agent
     networks:
       - jenkins-network
+  jenkins-rpm-agent:
+    build: ./rpm-agent
+    container_name: jenkins-rpm-agent
+    restart: unless-stopped
+    depends_on:
+      - jenkins-master
+    environment:
+      JENKINS_URL: http://jenkins-master:8080
+      JENKINS_AGENT_NAME: rpm-agent
+      JENKINS_SECRET: ${JENKINS_RPM_SECRET:-}
+      JENKINS_WEB_SOCKET: "true"
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+    networks:
+      - jenkins-network
 
+  jenkins-deb-agent:
+    build: ./deb-agent
+    container_name: jenkins-deb-agent
+    restart: unless-stopped
+    depends_on:
+      - jenkins-master
+    environment:
+      JENKINS_URL: http://jenkins-master:8080
+      JENKINS_AGENT_NAME: deb-agent
+      JENKINS_SECRET: ${JENKINS_DEB_SECRET:-}
+      JENKINS_WEB_SOCKET: "true"
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+    networks:
+      - jenkins-network
 volumes:
   jenkins_home:
 
