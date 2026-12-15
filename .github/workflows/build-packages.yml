@@ -34,8 +34,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache RPM dependencies
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/libdnf5
+          key: rpm-fedora-${{ matrix.fedora }}-${{ hashFiles('packaging/rpm/count-files.spec', '.github/workflows/build-packages.yml') }}
+
       - name: Install RPM tools
-        run: dnf install -y rpm-build rpmdevtools tar gzip
+        run: dnf --setopt=keepcache=True install -y rpm-build rpmdevtools tar gzip
 
       - name: Setup RPM build environment
         run: rpmdev-setuptree
@@ -71,8 +77,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache DEB dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/apt-cache
+          key: deb-${{ matrix.ubuntu }}-${{ hashFiles('packaging/deb/debian/control', '.github/workflows/build-packages.yml') }}
+
       - name: Install DEB tools
-        run: sudo apt-get update && sudo apt-get install -y build-essential debhelper devscripts
+        run: |
+          mkdir -p ~/apt-cache/partial
+          sudo apt-get update
+          sudo apt-get -o Dir::Cache::archives="$HOME/apt-cache" install -y build-essential debhelper devscripts
 
       - name: Build DEB package
         run: |
