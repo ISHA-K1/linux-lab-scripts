@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y \
     devscripts \
     fakeroot \
     tar \
-    gzip
+    gzip \
+    shellcheck
 
 USER jenkins

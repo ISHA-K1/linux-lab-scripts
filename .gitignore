@@ -10,3 +10,4 @@
 # Системні файли
 .DS_Store
 Thumbs.db
+/jenkins/.env

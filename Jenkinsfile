@@ -18,13 +18,22 @@ pipeline {
                         checkout scm
                     }
                 }
-
                 stage('Check Bash Syntax') {
                     steps {
                         sh 'bash -n count_files.sh'
                     }
                 }
 
+                stage('Static Code Analysis') {
+                    steps {
+                        sh '''
+                            shellcheck --version
+                            shellcheck count_files.sh \
+                                tests/test_count_files.sh \
+                                jenkins/scripts/backup-jenkins.sh
+                        '''
+                    }
+                }
                 stage('Run Tests') {
                     steps {
                         sh 'bash tests/test_count_files.sh'
