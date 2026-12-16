@@ -138,6 +138,70 @@ pipeline {
             }
         }
 
+        stage('Test RPM Installation') {
+            agent { label 'rpm' }
+
+            steps {
+                deleteDir()
+                unstash 'rpm-package'
+
+                sh '''
+                    sudo -n rpm -ivh rpmbuild/RPMS/noarch/*.rpm
+
+                    rpm -q count-files
+
+                    count-files /etc conf
+
+                    sudo -n rpm -e count-files
+
+                    echo "RPM installation test completed successfully"
+                '''
+            }
+
+            post {
+                cleanup {
+                    sh '''
+                        if rpm -q count-files >/dev/null 2>&1; then
+                            sudo -n rpm -e count-files
+                        fi
+                    '''
+                    deleteDir()
+                }
+            }
+        }
+
+        stage('Test DEB Installation') {
+            agent { label 'deb' }
+
+            steps {
+                deleteDir()
+                unstash 'deb-package'
+
+                sh '''
+                    sudo -n dpkg -i ./*.deb
+
+                    dpkg -s count-files
+
+                    count_files.sh /etc conf
+
+                    sudo -n dpkg -r count-files
+
+                    echo "DEB installation test completed successfully"
+                '''
+            }
+
+            post {
+                cleanup {
+                    sh '''
+                        if dpkg-query -W count-files >/dev/null 2>&1; then
+                            sudo -n dpkg --purge count-files
+                        fi
+                    '''
+                    deleteDir()
+                }
+            }
+        }
+
         stage('Archive Packages') {
             agent {
                 label 'linux'
