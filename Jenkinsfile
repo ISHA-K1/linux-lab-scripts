@@ -16,6 +16,12 @@ pipeline {
                     steps {
                         deleteDir()
                         checkout scm
+                        script {
+                            env.RELEASE_COMMIT = sh(
+                                script: 'git rev-parse HEAD',
+                                returnStdout: true
+                            ).trim()
+                        }
                     }
                 }
                 stage('Check Bash Syntax') {
@@ -145,6 +151,46 @@ pipeline {
                 }
             }
         }
+
+        stage('Publish Packages') {
+            agent {
+                label 'linux'
+            }
+
+            steps {
+                deleteDir()
+
+                unstash 'rpm-package'
+                unstash 'deb-package'
+
+                withCredentials([
+                    string(
+                        credentialsId: 'github-release-token',
+                        variable: 'GH_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        RELEASE_TAG="jenkins-build-${BUILD_NUMBER}"
+
+                        gh release create "$RELEASE_TAG" \
+                            rpmbuild/RPMS/noarch/*.rpm \
+                            ./*.deb \
+                            --repo ISHA-K1/linux-lab-scripts \
+                            --target "$RELEASE_COMMIT" \
+                            --title "Jenkins Build #${BUILD_NUMBER}" \
+                            --notes "RPM and DEB packages built by Jenkins." \
+                            --prerelease
+                    '''
+                }
+            }
+
+            post {
+                cleanup {
+                    deleteDir()
+                }
+            }
+        }
+
     }
 
     post {
