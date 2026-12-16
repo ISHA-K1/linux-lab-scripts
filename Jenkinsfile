@@ -17,6 +17,9 @@ pipeline {
                         deleteDir()
                         checkout scm
                         script {
+                            env.PACKAGE_VERSION = "1.0.${env.BUILD_NUMBER}"
+                            echo "Package version: ${env.PACKAGE_VERSION}"
+
                             env.RELEASE_COMMIT = sh(
                                 script: 'git rev-parse HEAD',
                                 returnStdout: true
@@ -71,16 +74,18 @@ pipeline {
                         sh '''
                             mkdir -p rpmbuild/BUILD
                             mkdir -p rpmbuild/RPMS
-                            mkdir -p rpmbuild/SOURCES/count-files-1.0
+                            mkdir -p rpmbuild/SOURCES/count-files-${PACKAGE_VERSION}
                             mkdir -p rpmbuild/SPECS
                             mkdir -p rpmbuild/SRPMS
 
-                            cp count_files.sh rpmbuild/SOURCES/count-files-1.0/
+                            cp count_files.sh rpmbuild/SOURCES/count-files-${PACKAGE_VERSION}/
 
-                            tar -czf rpmbuild/SOURCES/count-files-1.0.tar.gz \
-                                -C rpmbuild/SOURCES count-files-1.0
+                            tar -czf rpmbuild/SOURCES/count-files-${PACKAGE_VERSION}.tar.gz \
+                                -C rpmbuild/SOURCES count-files-${PACKAGE_VERSION}
 
                             cp packaging/rpm/count-files.spec rpmbuild/SPECS/
+
+                            sed -i "s/^Version:.*/Version:        ${PACKAGE_VERSION}/"                                 rpmbuild/SPECS/count-files.spec
 
                             rpmbuild -ba \
                                 --define "_topdir $WORKSPACE/rpmbuild" \
@@ -108,12 +113,15 @@ pipeline {
                         unstash 'sources'
 
                         sh '''
-                            mkdir -p count-files-1.0
+                            mkdir -p count-files-${PACKAGE_VERSION}
 
-                            cp count_files.sh count-files-1.0/
-                            cp -r packaging/deb/debian count-files-1.0/
+                            cp count_files.sh count-files-${PACKAGE_VERSION}/
+                            cp -r packaging/deb/debian count-files-${PACKAGE_VERSION}/
 
-                            cd count-files-1.0
+                            cd count-files-${PACKAGE_VERSION}
+
+                            sed -i "1s/(1.0)/(${PACKAGE_VERSION})/" debian/changelog
+
                             dpkg-buildpackage -us -uc
                         '''
 
@@ -170,15 +178,15 @@ pipeline {
                     )
                 ]) {
                     sh '''
-                        RELEASE_TAG="jenkins-build-${BUILD_NUMBER}"
+                        RELEASE_TAG="jenkins-v${PACKAGE_VERSION}"
 
                         gh release create "$RELEASE_TAG" \
                             rpmbuild/RPMS/noarch/*.rpm \
                             ./*.deb \
                             --repo ISHA-K1/linux-lab-scripts \
                             --target "$RELEASE_COMMIT" \
-                            --title "Jenkins Build #${BUILD_NUMBER}" \
-                            --notes "RPM and DEB packages built by Jenkins." \
+                            --title "Jenkins Release ${PACKAGE_VERSION}" \
+                            --notes "Version ${PACKAGE_VERSION}, Jenkins build #${BUILD_NUMBER}." \
                             --prerelease
                     '''
                 }
