@@ -150,10 +150,18 @@ pipeline {
     post {
         success {
             echo 'Pipeline completed successfully!'
+
+            mail to: 'admin@example.test',
+                 subject: "SUCCESS: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                 body: "Pipeline completed successfully.\nBuild URL: ${env.BUILD_URL}"
         }
 
         failure {
             echo 'Pipeline failed!'
+
+            mail to: 'admin@example.test',
+                 subject: "FAILURE: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                 body: "Pipeline failed.\nBuild URL: ${env.BUILD_URL}"
         }
     }
 }

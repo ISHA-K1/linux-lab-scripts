@@ -54,6 +54,15 @@ services:
     networks:
       - jenkins-network
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - jenkins-network
+
 networks:
   jenkins-network:
     driver: bridge
